@@ -1,60 +1,35 @@
-use crate::utils::{wallet::Wallet, price_feed::get_price};
-use crate::utils::telegram::TelegramBot;
-use solana_sdk::instruction::Instruction;
+use anyhow::Result;
 
 pub struct StopLoss {
-    token_mint: String,
-    entry_price: f64,
-    fixed_stop_loss: f64,
-    trailing_stop_loss: f64,
-    wallet: Wallet,
-    telegram: TelegramBot,
+    fixed_stop_price: f64,
+    trailing_stop_percent: f64,
+    peak_price: f64,
 }
 
 impl StopLoss {
-    pub fn new(token_mint: String, entry_price: f64, fixed_stop_loss: f64, trailing_stop_loss: f64, wallet: Wallet, telegram: TelegramBot) -> Self {
+    pub fn new(entry_price: f64, fixed_stop_percent: f64, trailing_stop_percent: f64) -> Self {
         StopLoss {
-            token_mint,
-            entry_price,
-            fixed_stop_loss,
-            trailing_stop_loss,
-            wallet,
-            telegram,
+            fixed_stop_price: entry_price * (1.0 - fixed_stop_percent),
+            trailing_stop_percent,
+            peak_price: entry_price,
         }
     }
 
-    pub async fn check(&self) -> Result<bool, Box<dyn std::error::Error>> {
-        let current_price = get_price(&self.token_mint, "SOL", &self.telegram).await?;
-        let fixed_threshold = self.entry_price * (1.0 - self.fixed_stop_loss);
-        let mut trailing_threshold = self.entry_price;
-
-        if current_price > trailing_threshold {
-            trailing_threshold = current_price * (1.0 - self.trailing_stop_loss);
+    /// Checks if the stop-loss is triggered and updates the peak price for trailing stop-loss.
+    pub fn check(&mut self, current_price: f64) -> bool {
+        // Update peak price
+        if current_price > self.peak_price {
+            self.peak_price = current_price;
         }
 
-        if current_price <= fixed_threshold || current_price <= trailing_threshold {
-            self.sell().await?;
-            self.telegram
-                .send_message(&format!(
-                    "Stop-loss triggered for {} at {}. Fixed: {}, Trailing: {}",
-                    self.token_mint, current_price, fixed_threshold, trailing_threshold
-                ))
-                .await?;
-            return Ok(true);
-        }
-        Ok(false)
-    }
+        // Calculate trailing stop price based on the current peak
+        let trailing_stop_price = self.peak_price * (1.0 - self.trailing_stop_percent);
 
-    async fn sell(&self) -> Result<(), Box<dyn std::error::Error>> {
-        let balance = self.wallet.get_balance(&self.token_mint).await?;
-        if balance > 0.0 {
-            let instruction = Instruction {
-                program_id: solana_sdk::pubkey::Pubkey::from_str("RAY...").unwrap(),
-                accounts: vec![],
-                data: vec![],
-            };
-            self.wallet.send_transaction(instruction, &self.token_mint, "sell", get_price(&self.token_mint, "SOL", &self.telegram).await?, balance).await?;
+        // Check if either stop-loss is triggered
+        if current_price <= self.fixed_stop_price || current_price <= trailing_stop_price {
+            return true;
         }
-        Ok(())
+
+        false
     }
 }

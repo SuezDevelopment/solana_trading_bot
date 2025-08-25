@@ -2,6 +2,8 @@
 
 # Solana Trading Bot
 
+> **Disclaimer**: This project is a proof-of-concept and a learning exercise. The core trading logic is currently a placeholder, and the bot **does not execute real trades**. It is intended to demonstrate a robust framework for a trading bot, including asynchronous task management, state handling, and Telegram integration, but it requires further development to connect to a live DEX and manage a real portfolio.
+
 A high-performance Rust-based trading bot for the Solana blockchain, designed to trade multiple meme coins or Solana tokens (e.g., BONK, WIF, SOL) using a combination of trading strategies: **sniping**, **grid trading**, and **trend following**, with integrated **stop-loss mechanisms** for risk management. The bot leverages Telegram for real-time trade monitoring and control, allowing users to start/stop strategies, check balances, and adjust parameters via commands. Built with Rust for speed and safety, it interacts with Solana’s blockchain using `solana-sdk` and connects to decentralized exchanges (DEXs) like Raydium and Jupiter for trading.
 
 ## Features
@@ -89,7 +91,11 @@ Interact with the bot via Telegram using the following commands:
 - **`/stop <token_mint>`**: Stop all strategies for a token (e.g., `/stop EKpQGSJtjMFqKZ9u4uhkkR3eFfrk7unuZHKtvsH7BVvb` for WIF).
 - **`/balance <token_mint>`**: Check wallet balance for a token (e.g., `/balance SOL...`).
 - **`/status`**: List active tokens and strategies.
-- **`/set_params <token_mint> <strategy> <key> <value>`**: Adjust strategy parameters (e.g., `/set_params BONK... sniper profit_target 0.2` for 20% profit target, `/set_params WIF... grid grid_levels 0.000018,0.000019,0.00002`).
+- **`/profit <token_mint>`**: Calculates the profit/loss for a given token based on a simple trade log.
+- **`/set_params <token_mint> <strategy> <key> <value>`**: Adjust strategy parameters.
+  - Example (Sniper): `/set_params BONK... sniper profit_target 0.2` (20% profit target).
+  - Example (Grid): `/set_params WIF... grid grid_levels 0.000018,0.000019,0.00002`.
+  - Example (Trend): `/set_params BONK... trend use_ai false` (disable AI signal).
 
 ### Example Workflow
 1. Fund your Solana wallet with 1 SOL, split across tokens (e.g., 0.33 SOL for BONK, WIF, SOL).
@@ -128,6 +134,7 @@ Interact with the bot via Telegram using the following commands:
 - **Parameters**:
   - RSI period: 14 days.
   - RSI threshold: Default 30 (adjustable via `/set_params <token> trend rsi_threshold <value>`).
+  - Use AI Signal: Default `true`. Can be disabled via `/set_params <token> trend use_ai false`.
   - Stop-loss: Fixed (5%) and trailing (5%).
 - **Complexity**: Requires historical price data for RSI calculation, with Telegram notifications for buy signals.
 
